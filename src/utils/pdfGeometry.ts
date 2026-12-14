@@ -409,40 +409,67 @@ export function getFontFamilyCssStack(
   family?: TextEditOverlay['fontFamily'],
   fontName?: string,
   fallbackFamily?: TextEditOverlay['fontFamily'],
+  loadedFontId?: string,
 ): string {
   const effectiveFamily =
     family === 'original' && fallbackFamily && fallbackFamily !== 'original'
       ? fallbackFamily
       : family;
+  const loadedPrefix =
+    family === 'original' && loadedFontId && loadedFontId.trim()
+      ? `"${loadedFontId.replace(/["\\]/g, '').trim()}", `
+      : '';
   const quotedCustom =
     fontName && fontName.trim()
       ? `"${fontName.replace(/["\\]/g, '').trim()}", `
       : '';
+  const prefix = `${loadedPrefix}${quotedCustom}`;
+
   switch (effectiveFamily) {
     case 'serif':
-      return `${quotedCustom}"Times New Roman", Times, Georgia, "Noto Sans Arabic", serif`;
+      return `${prefix}"Tinos", "Times New Roman", Times, "Noto Sans Arabic", serif`;
     case 'mono':
-      return `${quotedCustom}"Courier New", Courier, Consolas, monospace`;
+      return `${prefix}"Cousine", "Courier New", Courier, Consolas, monospace`;
     case 'calibri':
-      return `${quotedCustom}Calibri, Carlito, "Plus Jakarta Sans", "Segoe UI", sans-serif`;
+      return `${prefix}"Carlito", Calibri, "Liberation Sans", sans-serif`;
+    case 'cambria':
+      return `${prefix}"Caladea", Cambria, "Tinos", serif`;
     case 'georgia':
-      return `${quotedCustom}Georgia, "Times New Roman", serif`;
+      return `${prefix}"Gelasio", Georgia, "Tinos", serif`;
     case 'garamond':
-      return `${quotedCustom}"EB Garamond", Garamond, "Times New Roman", serif`;
+      return `${prefix}"EB Garamond", Garamond, "Tinos", serif`;
     case 'palatino':
-      return `${quotedCustom}"Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif`;
+      return `${prefix}"Crimson Pro", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif`;
     case 'trebuchet':
-      return `${quotedCustom}"Trebuchet MS", "Plus Jakarta Sans", sans-serif`;
+      return `${prefix}"PT Sans", "Trebuchet MS", "Liberation Sans", sans-serif`;
     case 'verdana':
-      return `${quotedCustom}Verdana, Geneva, sans-serif`;
+      return `${prefix}"Noto Sans", Verdana, Geneva, "Noto Sans Arabic", sans-serif`;
     case 'tahoma':
-      return `${quotedCustom}Tahoma, Geneva, "Noto Sans Arabic", sans-serif`;
+      return `${prefix}"Ubuntu", Tahoma, Geneva, "Noto Sans Arabic", sans-serif`;
+    case 'roboto':
+      return `${prefix}"Roboto", "Liberation Sans", "Noto Sans Arabic", sans-serif`;
+    case 'opensans':
+      return `${prefix}"Open Sans", "Liberation Sans", "Noto Sans Arabic", sans-serif`;
+    case 'lato':
+      return `${prefix}"Lato", "Liberation Sans", "Noto Sans Arabic", sans-serif`;
+    case 'montserrat':
+      return `${prefix}"Montserrat", "Liberation Sans", sans-serif`;
+    case 'merriweather':
+      return `${prefix}"Merriweather", "Noto Serif", Georgia, serif`;
+    case 'poppins':
+      return `${prefix}"Poppins", "Liberation Sans", sans-serif`;
+    case 'plusjakarta':
+      return `${prefix}"Plus Jakarta Sans", "Liberation Sans", "Noto Sans Arabic", sans-serif`;
+    case 'notoserif':
+      return `${prefix}"Noto Serif", "Tinos", "Times New Roman", serif`;
+    case 'amiri':
+      return `${prefix}"Amiri", "Noto Sans Arabic", serif`;
     case 'arabic':
-      return `${quotedCustom}"Noto Sans Arabic", "Noto Naskh Arabic", Tahoma, Arial, sans-serif`;
+      return `${prefix}"Noto Sans Arabic", "Amiri", Tahoma, Arial, sans-serif`;
     case 'original':
     case 'sans':
     default:
-      return `${quotedCustom}"Plus Jakarta Sans", Helvetica, Arial, "Noto Sans Arabic", sans-serif`;
+      return `${prefix}"Liberation Sans", Arial, Helvetica, "Plus Jakarta Sans", "Noto Sans Arabic", sans-serif`;
   }
 }
 
@@ -463,9 +490,10 @@ export function createOverlayFromExtracted(item: ExtractedTextItem): TextEditOve
     coverWidthRatio: item.widthRatio,
     coverHeightRatio: item.heightRatio,
     fontSizePt: item.fontSizePt,
-    fontFamily: item.fontName ? 'original' : detectedFamily,
+    fontFamily: item.fontName || item.loadedFontId ? 'original' : detectedFamily,
     fallbackFontFamily: detectedFamily,
     sourceFontName: item.fontName,
+    loadedFontId: item.loadedFontId,
     align: 'left',
     color: item.textColor || '#111827',
     backgroundColor: 'transparent',

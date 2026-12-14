@@ -1,4 +1,4 @@
-# RPDF-Editor (v0.2.0)
+# RPDF-Editor (v0.2.5)
 
 Offline Android & PWA PDF Reader, Editor, Scanner, Combiner, and Digital Signer.
 
@@ -6,7 +6,7 @@ Offline Android & PWA PDF Reader, Editor, Scanner, Combiner, and Digital Signer.
 
 1. Push this repository to GitHub (`main` or `master` branch).
 2. Open the **Actions** tab in your GitHub repository and select **Build Android APK** (it also runs automatically on every push).
-3. Once the workflow finishes, download **`RPDF-Editor-v0.2.0-APK`** from the **Artifacts** section and extract `RPDF-Editor-v0.2.0-debug.apk` to install on Android.
+3. Once the workflow finishes, download **`RPDF-Editor-v0.2.5-APK`** from the **Artifacts** section and extract `RPDF-Editor-v0.2.5-debug.apk` to install on Android.
 
 ## Local Development & Android Build
 

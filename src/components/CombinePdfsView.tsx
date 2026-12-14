@@ -1,6 +1,7 @@
 import React, {useRef, useState} from 'react';
 import {
   ArrowDown,
+  ArrowLeftRight,
   ArrowUp,
   ArrowUpDown,
   Combine,
@@ -101,6 +102,10 @@ export const CombinePdfsView: React.FC<CombinePdfsViewProps> = ({
     setQueue((prev) => [...prev].sort((a, b) => a.name.localeCompare(b.name)));
   };
 
+  const reverseQueueOrder = () => {
+    setQueue((prev) => [...prev].reverse());
+  };
+
   const updateRange = (id: string, pageRange: string) => {
     setQueue((prev) =>
       prev.map((item) => (item.id === id ? {...item, pageRange} : item)),
@@ -187,14 +192,24 @@ export const CombinePdfsView: React.FC<CombinePdfsViewProps> = ({
             </h3>
             <div className="flex items-center gap-2">
               {queue.length > 1 && (
-                <button
-                  type="button"
-                  onClick={sortQueueAlphabetically}
-                  className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
-                >
-                  <ArrowUpDown className="h-3.5 w-3.5" />
-                  <span>{t.sortQueueAz}</span>
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={sortQueueAlphabetically}
+                    className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
+                  >
+                    <ArrowUpDown className="h-3.5 w-3.5" />
+                    <span>{t.sortQueueAz}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={reverseQueueOrder}
+                    className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
+                  >
+                    <ArrowLeftRight className="h-3.5 w-3.5" />
+                    <span>{t.reverseQueueBtn}</span>
+                  </button>
+                </>
               )}
               {queue.length > 0 && (
                 <button

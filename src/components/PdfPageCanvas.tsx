@@ -84,6 +84,7 @@ interface PdfPageCanvasProps {
   annotations: PdfAnnotation[];
   signatures: PlacedSignature[];
   hasPendingSignature: boolean;
+  pendingInsertImage?: {dataUrl: string; aspect: number} | null;
   highlightedItemIds: Set<string>;
   deletePageLabel: string;
   selectedTextId: string | null;
@@ -111,6 +112,7 @@ interface PdfPageCanvasProps {
   onAddAnnotation: (ann: PdfAnnotation) => void;
   onMoveAnnotation: (id: string, xRatio: number, yRatio: number) => void;
   onDeleteAnnotation: (id: string) => void;
+  onPlaceInsertImageAt?: (pageIndex: number, xRatio: number, yRatio: number) => void;
   onPlaceSignatureAt: (pageIndex: number, xRatio: number, yRatio: number) => void;
   onMoveSignature: (id: string, xRatio: number, yRatio: number) => void;
   onDeleteSignature: (id: string) => void;
@@ -142,6 +144,7 @@ export const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
   annotations,
   signatures,
   hasPendingSignature,
+  pendingInsertImage = null,
   highlightedItemIds,
   deletePageLabel,
   selectedTextId,
@@ -161,6 +164,7 @@ export const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
   onAddAnnotation,
   onMoveAnnotation,
   onDeleteAnnotation,
+  onPlaceInsertImageAt,
   onPlaceSignatureAt,
   onMoveSignature,
   onDeleteSignature,
@@ -352,6 +356,12 @@ export const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
       });
       return;
     }
+    if (activeAnnotationTool === 'image') {
+      if (pendingInsertImage && onPlaceInsertImageAt) {
+        onPlaceInsertImageAt(effectivePageIndex, pt.x, pt.y);
+      }
+      return;
+    }
 
     e.currentTarget.setPointerCapture(e.pointerId);
     setDragStart(pt);
@@ -418,7 +428,9 @@ export const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
     } else if (
       activeAnnotationTool !== 'pen' &&
       activeAnnotationTool !== 'stamp' &&
-      activeAnnotationTool !== 'checkmark'
+      activeAnnotationTool !== 'checkmark' &&
+      activeAnnotationTool !== 'note' &&
+      activeAnnotationTool !== 'image'
     ) {
       const box = normalizeRect(dragStart.x, dragStart.y, dragCurrent.x, dragCurrent.y);
       if (box.widthRatio > 0.015 || box.heightRatio > 0.012) {
@@ -612,7 +624,11 @@ export const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
     activeAnnotationTool !== 'pen' &&
     activeAnnotationTool !== 'line' &&
     activeAnnotationTool !== 'arrow' &&
-    activeAnnotationTool !== 'doubleArrow'
+    activeAnnotationTool !== 'doubleArrow' &&
+    activeAnnotationTool !== 'stamp' &&
+    activeAnnotationTool !== 'checkmark' &&
+    activeAnnotationTool !== 'note' &&
+    activeAnnotationTool !== 'image'
       ? normalizeRect(dragStart.x, dragStart.y, dragCurrent.x, dragCurrent.y)
       : null;
 
@@ -735,10 +751,11 @@ export const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
           transform: rotationDeg ? `rotate(${rotationDeg}deg)` : undefined,
         }}
         className={`relative rounded-lg bg-white shadow-md ring-1 ring-slate-200 dark:ring-slate-700 select-none ${
-          isPointerDrawingMode || (mode === 'editText' && isPlacingText)
-            ? 'cursor-crosshair touch-none'
-            : mode === 'sign' && hasPendingSignature
+          (mode === 'sign' && hasPendingSignature) ||
+          (isPointerDrawingMode && activeAnnotationTool === 'image' && Boolean(pendingInsertImage))
             ? 'cursor-cell'
+            : isPointerDrawingMode || (mode === 'editText' && isPlacingText)
+            ? 'cursor-crosshair touch-none'
             : ''
         }`}
       >
@@ -825,6 +842,7 @@ export const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
                     edit.customFontName ||
                       (edit.fontFamily === 'original' ? edit.sourceFontName : undefined),
                     edit.fallbackFontFamily,
+                    edit.loadedFontId,
                   ),
                   textAlign: edit.align ?? 'left',
                   textDecoration: edit.underline ? 'underline' : 'none',
@@ -871,8 +889,12 @@ export const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
                     )}px`,
                     lineHeight: 1.2,
                     fontFamily: getFontFamilyCssStack(
-                      textDrag.target.fontFamily,
+                      textDrag.target.fontName || textDrag.target.loadedFontId
+                        ? 'original'
+                        : textDrag.target.fontFamily,
                       textDrag.target.fontName,
+                      textDrag.target.fontFamily,
+                      textDrag.target.loadedFontId,
                     ),
                     color: textDrag.target.textColor ?? '#111827',
                     fontWeight: textDrag.target.isBold ? 700 : 400,
@@ -1194,7 +1216,12 @@ export const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
                           style={{
                             fontSize: `${fontSizePx}px`,
                             lineHeight: 1.2,
-                            fontFamily: getFontFamilyCssStack(item.fontFamily, item.fontName),
+                            fontFamily: getFontFamilyCssStack(
+                              item.fontName || item.loadedFontId ? 'original' : item.fontFamily,
+                              item.fontName,
+                              item.fontFamily,
+                              item.loadedFontId,
+                            ),
                             color: item.textColor ?? '#111827',
                             fontWeight: item.isBold ? 700 : 400,
                             fontStyle: item.isItalic ? 'italic' : 'normal',
@@ -1335,6 +1362,7 @@ export const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
                               edit.customFontName ||
                                 (edit.fontFamily === 'original' ? edit.sourceFontName : undefined),
                               edit.fallbackFontFamily,
+                              edit.loadedFontId,
                             ),
                             textAlign: edit.align ?? 'left',
                             textDecoration: edit.underline ? 'underline' : 'none',
@@ -1434,6 +1462,55 @@ export const PdfPageCanvas: React.FC<PdfPageCanvasProps> = ({
                       onDeleteAnnotation(stamp.id);
                     }}
                     aria-label={`Remove stamp ${stamp.stampText}`}
+                    className="absolute -top-2 -end-2 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-white shadow"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                )}
+              </div>
+            );
+          })}
+
+        {/* Interactive Draggable Inserted Images */}
+        {pageAnnotations
+          .filter((a) => a.type === 'image' && a.imageDataUrl)
+          .map((imgAnn) => {
+            const isDragging = annDrag && annDrag.id === imgAnn.id;
+            const x = isDragging ? annDrag.curX : imgAnn.xRatio;
+            const y = isDragging ? annDrag.curY : imgAnn.yRatio;
+            return (
+              <div
+                key={imgAnn.id}
+                onPointerDown={(e) => startAnnDrag(e, imgAnn)}
+                onPointerMove={moveAnnDrag}
+                onPointerUp={endAnnDrag}
+                style={{
+                  left: `${x * 100}%`,
+                  top: `${y * 100}%`,
+                  width: `${imgAnn.widthRatio * 100}%`,
+                  height: `${imgAnn.heightRatio * 100}%`,
+                  opacity: imgAnn.opacity ?? 1,
+                }}
+                className={`absolute z-25 rounded ${
+                  isPointerDrawingMode
+                    ? 'cursor-move touch-none ring-1 ring-[var(--accent)]/60'
+                    : ''
+                }`}
+              >
+                <img
+                  src={imgAnn.imageDataUrl}
+                  alt="Inserted page graphic"
+                  className="h-full w-full object-fill pointer-events-none rounded-xs"
+                />
+                {isPointerDrawingMode && (
+                  <button
+                    type="button"
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onDeleteAnnotation(imgAnn.id);
+                    }}
+                    aria-label="Remove inserted image"
                     className="absolute -top-2 -end-2 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-white shadow"
                   >
                     <X className="h-3 w-3" />

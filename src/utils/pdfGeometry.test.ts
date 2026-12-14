@@ -230,7 +230,7 @@ test('createOverlayFromExtracted and getFontFamilyCssStack preserve PDF font ide
   assert.ok(stack.includes('serif'));
 
   const georgiaStack = getFontFamilyCssStack('georgia');
-  assert.ok(georgiaStack.startsWith('Georgia'));
+  assert.ok(georgiaStack.includes('Gelasio') && georgiaStack.includes('Georgia'));
 
   const arabicStack = getFontFamilyCssStack('arabic');
   assert.ok(arabicStack.includes('Noto Sans Arabic'));
@@ -241,3 +241,198 @@ test('createOverlayFromExtracted and getFontFamilyCssStack preserve PDF font ide
   assert.equal(replaced.nextEdits[0]?.fontFamily, 'original');
   assert.equal(replaced.nextEdits[0]?.color, '#1d4ed8');
 });
+
+import {
+  BUNDLED_FONT_CATALOG,
+  classifyFontNameToFamily,
+  resolveBundledFontUrl,
+} from './fontRegistry';
+
+test('classifyFontNameToFamily and resolveBundledFontUrl map PDF fonts cleanly', () => {
+  assert.equal(classifyFontNameToFamily('TimesNewRomanPS-BoldMT'), 'serif');
+  assert.equal(classifyFontNameToFamily('Calibri-Bold'), 'calibri');
+  assert.equal(classifyFontNameToFamily('Roboto-Italic'), 'roboto');
+  assert.equal(classifyFontNameToFamily('NotoSansArabic-Regular'), 'arabic');
+  assert.equal(classifyFontNameToFamily('Amiri-Bold'), 'amiri');
+  assert.equal(classifyFontNameToFamily('UnknownFont', 'monospace'), 'mono');
+
+  assert.equal(
+    resolveBundledFontUrl({fontFamily: 'original', customFontName: 'Calibri', bold: true, italic: false}),
+    '/fonts/Carlito-Bold.ttf',
+  );
+  assert.equal(
+    resolveBundledFontUrl({fontFamily: 'georgia', bold: false, italic: false}),
+    '/fonts/Gelasio-Regular.ttf',
+  );
+  assert.ok(BUNDLED_FONT_CATALOG.length >= 21);
+});
+
+import {
+  computeInverseHomography,
+  computeTargetScanDimensions,
+  detectDocumentQuadFromRgba,
+  enhanceDocumentPixels,
+  isConvexQuad,
+  projectHomographyPoint,
+  quadPolygonArea,
+  rotateNormalizedQuad,
+  warpPerspectiveRgba,
+} from './scannerEngine';
+import type {ScanQuad} from '../types/pdf';
+
+test('scannerEngine targets true 4K A4 portrait and landscape dimensions', () => {
+  const portraitQuad: ScanQuad = [
+    {x: 0.1, y: 0.05},
+    {x: 0.9, y: 0.05},
+    {x: 0.9, y: 0.95},
+    {x: 0.1, y: 0.95},
+  ];
+  const dims4k = computeTargetScanDimensions({
+    quad: portraitQuad,
+    srcW: 3000,
+    srcH: 4000,
+    quality: '4k',
+    paperSize: 'a4',
+  });
+  assert.equal(dims4k.targetH, 3840);
+  assert.equal(dims4k.targetW, 2715);
+
+  const landscapeQuad: ScanQuad = [
+    {x: 0.05, y: 0.15},
+    {x: 0.95, y: 0.15},
+    {x: 0.95, y: 0.85},
+    {x: 0.05, y: 0.85},
+  ];
+  const dimsLandscape = computeTargetScanDimensions({
+    quad: landscapeQuad,
+    srcW: 4000,
+    srcH: 3000,
+    quality: '4k',
+    paperSize: 'a4',
+  });
+  assert.equal(dimsLandscape.targetW, 3840);
+  assert.equal(dimsLandscape.targetH, 2715);
+
+  const dimsLetter = computeTargetScanDimensions({
+    quad: portraitQuad,
+    srcW: 3000,
+    srcH: 4000,
+    quality: 'hd',
+    paperSize: 'letter',
+  });
+  assert.equal(dimsLetter.targetH, 2480);
+  assert.equal(dimsLetter.targetW, 1916);
+});
+
+test('scannerEngine homography accurately warps skewed trapezoid document to upright rectangle', () => {
+  const srcW = 200;
+  const srcH = 260;
+  const dstW = 120;
+  const dstH = 160;
+  const skewedQuad: ScanQuad = [
+    {x: 0.2, y: 0.15},
+    {x: 0.82, y: 0.12},
+    {x: 0.9, y: 0.88},
+    {x: 0.12, y: 0.85},
+  ];
+
+  const H = computeInverseHomography(skewedQuad, srcW, srcH, dstW, dstH);
+  const pTL = projectHomographyPoint(H, 0, 0);
+  const pTR = projectHomographyPoint(H, dstW, 0);
+  const pBR = projectHomographyPoint(H, dstW, dstH);
+  const pBL = projectHomographyPoint(H, 0, dstH);
+
+  assert.ok(Math.abs(pTL.x - skewedQuad[0].x * srcW) < 1e-3);
+  assert.ok(Math.abs(pTL.y - skewedQuad[0].y * srcH) < 1e-3);
+  assert.ok(Math.abs(pTR.x - skewedQuad[1].x * srcW) < 1e-3);
+  assert.ok(Math.abs(pBR.y - skewedQuad[2].y * srcH) < 1e-3);
+  assert.ok(Math.abs(pBL.x - skewedQuad[3].x * srcW) < 1e-3);
+
+  // Fill source buffer dark outside quad and bright white inside quad
+  const srcRgba = new Uint8ClampedArray(srcW * srcH * 4);
+  for (let y = 0; y < srcH; y++) {
+    const ny = y / srcH;
+    const t = Math.max(0, Math.min(1, (ny - 0.14) / 0.72));
+    const leftEdge = 0.2 + (0.12 - 0.2) * t;
+    const rightEdge = 0.82 + (0.9 - 0.82) * t;
+    for (let x = 0; x < srcW; x++) {
+      const nx = x / srcW;
+      const inside = ny >= 0.16 && ny <= 0.84 && nx >= leftEdge + 0.02 && nx <= rightEdge - 0.02;
+      const idx = (y * srcW + x) * 4;
+      srcRgba[idx] = inside ? 245 : 20;
+      srcRgba[idx + 1] = inside ? 245 : 20;
+      srcRgba[idx + 2] = inside ? 245 : 20;
+      srcRgba[idx + 3] = 255;
+    }
+  }
+
+  const warped = warpPerspectiveRgba(srcRgba, srcW, srcH, dstW, dstH, skewedQuad);
+  const centerIdx = (Math.floor(dstH / 2) * dstW + Math.floor(dstW / 2)) * 4;
+  assert.ok(warped[centerIdx] > 235);
+});
+
+test('scannerEngine detects bright document on dark background and rotates quad cleanly', () => {
+  const w = 160;
+  const h = 200;
+  const rgba = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const insidePaper = x >= 24 && x <= 136 && y >= 24 && y <= 176;
+      const idx = (y * w + x) * 4;
+      const val = insidePaper ? 240 : 28;
+      rgba[idx] = val;
+      rgba[idx + 1] = val;
+      rgba[idx + 2] = val;
+      rgba[idx + 3] = 255;
+    }
+  }
+
+  const {quad, detected} = detectDocumentQuadFromRgba(rgba, w, h);
+  assert.equal(detected, true);
+  assert.equal(isConvexQuad(quad), true);
+  const area = quadPolygonArea(quad);
+  assert.ok(area > 0.35 && area < 0.75);
+  assert.ok(quad[0].x > 0.08 && quad[0].x < 0.25);
+  assert.ok(quad[2].y > 0.78 && quad[2].y < 0.95);
+
+  const rotated = rotateNormalizedQuad(quad, 90);
+  assert.equal(isConvexQuad(rotated), true);
+});
+
+test('scannerEngine Sauvola adaptive enhancement whitens uneven shadowed paper while keeping ink black', () => {
+  const w = 96;
+  const h = 96;
+  const pixels = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    // Simulated left-to-right room shadow gradient on blank paper
+    for (let x = 0; x < w; x++) {
+      const idx = (y * w + x) * 4;
+      const isInk = x >= 44 && x <= 50 && y >= 32 && y <= 64;
+      const base = Math.round(130 + (x / w) * 95);
+      const val = isInk ? Math.max(15, base - 105) : base;
+      pixels[idx] = val;
+      pixels[idx + 1] = val;
+      pixels[idx + 2] = val;
+      pixels[idx + 3] = 255;
+    }
+  }
+
+  enhanceDocumentPixels(pixels, w, h, {
+    filter: 'document_bw',
+    brightness: 0,
+    contrast: 0,
+    sharpen: 0.35,
+  });
+
+  // Left-side shaded blank paper must whiten cleanly
+  const leftBlank = (48 * w + 10) * 4;
+  // Center ink stroke must lock dark
+  const centerInk = (48 * w + 47) * 4;
+  // Right-side bright blank paper must stay pure white
+  const rightBlank = (48 * w + 84) * 4;
+
+  assert.ok(pixels[leftBlank] >= 240, `Expected whitened shadow paper >=240, got ${pixels[leftBlank]}`);
+  assert.ok(pixels[centerInk] <= 45, `Expected dark ink <=45, got ${pixels[centerInk]}`);
+  assert.ok(pixels[rightBlank] >= 245, `Expected crisp white paper >=245, got ${pixels[rightBlank]}`);
+});
+

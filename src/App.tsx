@@ -139,16 +139,16 @@ export default function App() {
     setSettings((prev) => ({...prev, ...partial}));
   };
 
-  const handleOpenLocalFile = async (rawFile: File) => {
-    const buffer = await rawFile.arrayBuffer();
+  const openPdfBufferInEditor = async (fileName: string, buffer: ArrayBuffer) => {
     const [parsed, sha256] = await Promise.all([
       loadPdfForViewing(buffer),
       computeSha256Hex(buffer),
     ]);
     const now = Date.now();
+    const safeName = fileName.toLowerCase().endsWith('.pdf') ? fileName : `${fileName}.pdf`;
     const item: StoredPdfFile = {
       id: `pdf-${now}-${Math.random().toString(36).slice(2, 6)}`,
-      name: rawFile.name.endsWith('.pdf') ? rawFile.name : `${rawFile.name}.pdf`,
+      name: safeName,
       data: buffer,
       pageCount: parsed.pageCount,
       sizeBytes: buffer.byteLength,
@@ -160,9 +160,95 @@ export default function App() {
     };
     await markInitialSampleSeeded();
     await saveStoredPdf(item, {isNew: true});
-    setFiles((prev) => [item, ...prev]);
+    setFiles((prev) => [item, ...prev.filter((f) => f.id !== item.id)]);
+    setActiveTab('files');
     setActivePdf(item);
   };
+
+  const handleOpenLocalFile = async (rawFile: File) => {
+    const buffer = await rawFile.arrayBuffer();
+    await openPdfBufferInEditor(rawFile.name, buffer);
+  };
+
+  useEffect(() => {
+    const consumeAndroidExternalPdf = async () => {
+      const bridge = (
+        window as unknown as {
+          AndroidPdfBridge?: {
+            consumePendingOpenedPdf?: () => string;
+          };
+        }
+      ).AndroidPdfBridge;
+      const rawJson = bridge?.consumePendingOpenedPdf?.();
+      if (!rawJson) return;
+      try {
+        const parsed = JSON.parse(rawJson) as {name?: string; base64?: string};
+        if (!parsed.base64) return;
+        const bin = atob(parsed.base64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        await openPdfBufferInEditor(parsed.name || 'Opened_Document.pdf', bytes.buffer);
+      } catch {
+        // Ignore malformed external payload safely
+      }
+    };
+
+    void consumeAndroidExternalPdf();
+    const retryTimer = window.setTimeout(() => void consumeAndroidExternalPdf(), 450);
+    const onExternalPdf = () => {
+      void consumeAndroidExternalPdf();
+    };
+    window.addEventListener('rpdf-open-external', onExternalPdf);
+
+    // PWA File Handling API ("Open with RPDF-Editor" on Android/Desktop)
+    const launchQueue = (
+      window as unknown as {
+        launchQueue?: {
+          setConsumer?: (
+            cb: (params: {files?: Array<{getFile: () => Promise<File>}>}) => void,
+          ) => void;
+        };
+      }
+    ).launchQueue;
+    launchQueue?.setConsumer?.(async (launchParams) => {
+      if (!launchParams?.files || launchParams.files.length === 0) return;
+      for (const handle of launchParams.files) {
+        try {
+          const f = await handle.getFile();
+          if (f && (f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'))) {
+            await handleOpenLocalFile(f);
+            break;
+          }
+        } catch {
+          // Ignore unreadable handle
+        }
+      }
+    });
+
+    const onDragOver = (e: DragEvent) => {
+      if (e.dataTransfer?.types?.includes('Files')) {
+        e.preventDefault();
+      }
+    };
+    const onDrop = (e: DragEvent) => {
+      const dropped = Array.from(e.dataTransfer?.files ?? []).find(
+        (f) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'),
+      );
+      if (dropped) {
+        e.preventDefault();
+        void handleOpenLocalFile(dropped);
+      }
+    };
+    window.addEventListener('dragover', onDragOver);
+    window.addEventListener('drop', onDrop);
+
+    return () => {
+      window.clearTimeout(retryTimer);
+      window.removeEventListener('rpdf-open-external', onExternalPdf);
+      window.removeEventListener('dragover', onDragOver);
+      window.removeEventListener('drop', onDrop);
+    };
+  }, []);
 
   const handleCreateBlankPdf = async () => {
     const blank = await createBlankPdfDocument('blank', `Document_${new Date().toISOString().slice(0, 10)}.pdf`);

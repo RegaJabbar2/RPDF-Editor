@@ -380,7 +380,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </div>
           <span className="text-xs font-semibold tabular-nums text-slate-500 dark:text-slate-400">
-            0.2.0
+            0.2.5
           </span>
         </div>
       </section>

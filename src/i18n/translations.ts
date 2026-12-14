@@ -95,11 +95,15 @@ export interface TranslationStrings {
   themeAmber: string;
   themePlum: string;
 
+  // Combine extra
+  reverseQueueBtn: string;
+
   // Scanner
   scanTitle: string;
   cameraUnavailableTitle: string;
   cameraUnavailableDesc: string;
   capturePage: string;
+  nativeCameraBtn: string;
   switchCamera: string;
   importPhoto: string;
   useSampleScan: string;
@@ -107,19 +111,33 @@ export interface TranslationStrings {
   filterOriginal: string;
   filterDocumentBw: string;
   filterMagicColor: string;
+  filterWhiteboard: string;
   filterGrayscale: string;
   brightnessLabel: string;
   contrastLabel: string;
+  sharpnessLabel: string;
   trimEdgesLabel: string;
   paperSizeLabel: string;
   paperAuto: string;
   paperA4: string;
   paperLetter: string;
+  paperLegal: string;
   scanQualityLabel: string;
+  scanQuality4k: string;
   scanQualityHd: string;
   scanQualityStandard: string;
   flashToggle: string;
+  gridGuideBtn: string;
+  steadyTimerBtn: string;
+  cameraZoomLabel: string;
+  autoCropToggle: string;
   tapToFocusHint: string;
+  cropCornersBtn: string;
+  cropModalTitle: string;
+  autoDetectBtn: string;
+  fullFrameBtn: string;
+  applyCropBtn: string;
+  compareOriginalBtn: string;
   moveLeft: string;
   moveRight: string;
   rotatePage: string;
@@ -212,13 +230,23 @@ export interface TranslationStrings {
   fontSerif: string;
   fontMono: string;
   fontCalibri: string;
+  fontCambria: string;
   fontGeorgia: string;
   fontGaramond: string;
   fontPalatino: string;
   fontTrebuchet: string;
   fontVerdana: string;
   fontTahoma: string;
+  fontRoboto: string;
+  fontOpenSans: string;
+  fontLato: string;
+  fontMontserrat: string;
+  fontMerriweather: string;
+  fontPoppins: string;
+  fontPlusJakarta: string;
+  fontNotoSerif: string;
   fontArabic: string;
+  fontAmiri: string;
   pdfFontsGroupLabel: string;
   textColor: string;
   backgroundFill: string;
@@ -275,6 +303,7 @@ export interface TranslationStrings {
   toolDoubleArrow: string;
   toolCheckmark: string;
   toolStamp: string;
+  toolInsertImage: string;
   toolWhiteout: string;
   toolNote: string;
   dashedStrokeLabel: string;
@@ -312,7 +341,7 @@ export interface TranslationStrings {
 
 const en: TranslationStrings = {
   appName: 'RPDF-Editor',
-  versionLabel: 'Version 0.2.0',
+  versionLabel: 'Version 0.2.5',
   createdByText: 'Created by Rega Jabbar',
   aboutSection: 'About',
   navPdfFiles: 'Pdf Files',
@@ -373,6 +402,7 @@ const en: TranslationStrings = {
   interleavePages: 'Interleave pages (alternating order)',
   sortQueueAz: 'Sort A–Z',
   clearQueue: 'Clear Queue',
+  reverseQueueBtn: 'Reverse',
 
   settingsTitle: 'Settings',
   appearanceSection: 'Appearance',
@@ -405,37 +435,52 @@ const en: TranslationStrings = {
   themeAmber: 'Amber',
   themePlum: 'Plum',
 
-  scanTitle: 'Document Scanner',
-  cameraUnavailableTitle: 'Camera preview unavailable',
+  scanTitle: '4K A4 Document Scanner',
+  cameraUnavailableTitle: 'Live preview unavailable',
   cameraUnavailableDesc:
-    'Allow camera permission or import document photos from your device to build a crisp multi-page PDF.',
-  capturePage: 'Capture Page',
-  switchCamera: 'Flip Camera',
+    'Use Phone Camera 4K, allow browser camera permission, or import photos to create crisp A4 4K PDFs.',
+  capturePage: 'Capture 4K',
+  nativeCameraBtn: 'Phone Camera',
+  switchCamera: 'Flip',
   importPhoto: 'Import Photos',
-  useSampleScan: 'Scan Demo Page',
+  useSampleScan: 'Demo Scan',
   scannedPagesCount: 'Scanned Pages',
-  filterOriginal: 'Original',
+  filterOriginal: 'Original 4K',
   filterDocumentBw: 'B&W Crisp',
-  filterMagicColor: 'Enhanced',
+  filterMagicColor: 'Magic Color',
+  filterWhiteboard: 'Whiteboard',
   filterGrayscale: 'Grayscale',
   brightnessLabel: 'Brightness',
   contrastLabel: 'Contrast',
+  sharpnessLabel: 'Sharpness',
   trimEdgesLabel: 'Edge Trim',
   paperSizeLabel: 'Paper Size',
   paperAuto: 'Auto',
   paperA4: 'A4',
   paperLetter: 'Letter',
-  scanQualityLabel: 'Quality',
-  scanQualityHd: 'HD 300 DPI',
+  paperLegal: 'Legal',
+  scanQualityLabel: 'Resolution',
+  scanQuality4k: '4K Ultra HD',
+  scanQualityHd: 'HD 2480px',
   scanQualityStandard: 'Compact',
   flashToggle: 'Flash',
-  tapToFocusHint: 'Tap to focus',
+  gridGuideBtn: 'A4 Grid',
+  steadyTimerBtn: '2s Steady',
+  cameraZoomLabel: 'Zoom',
+  autoCropToggle: 'Auto-Review Crop',
+  tapToFocusHint: 'Tap viewfinder to focus',
+  cropCornersBtn: 'Crop Corners',
+  cropModalTitle: 'Perspective Corner Crop (A4 4K)',
+  autoDetectBtn: 'Auto-Detect',
+  fullFrameBtn: 'Full Frame',
+  applyCropBtn: 'Apply 4K A4 Crop',
+  compareOriginalBtn: 'Hold Original',
   moveLeft: 'Move earlier',
   moveRight: 'Move later',
   rotatePage: 'Rotate',
   removePage: 'Remove',
-  saveAsPdf: 'Save as PDF',
-  scanDocumentName: 'Scanned_Document',
+  saveAsPdf: 'Save A4 PDF',
+  scanDocumentName: 'Scanned_A4_4K',
   clearAllScans: 'Clear All',
 
   back: 'Back',
@@ -516,17 +561,27 @@ const en: TranslationStrings = {
   fontSize: 'Size (pt)',
   fontFamily: 'Font',
   fontOriginal: 'Match PDF Font',
-  fontSans: 'Sans (Helvetica)',
-  fontSerif: 'Serif (Times)',
-  fontMono: 'Monospace (Courier)',
-  fontCalibri: 'Calibri',
-  fontGeorgia: 'Georgia',
-  fontGaramond: 'Garamond',
-  fontPalatino: 'Palatino',
-  fontTrebuchet: 'Trebuchet MS',
-  fontVerdana: 'Verdana',
-  fontTahoma: 'Tahoma',
-  fontArabic: 'Arabic / Kurdish',
+  fontSans: 'Arial / Helvetica',
+  fontSerif: 'Times New Roman',
+  fontMono: 'Courier New',
+  fontCalibri: 'Calibri (Carlito)',
+  fontCambria: 'Cambria (Caladea)',
+  fontGeorgia: 'Georgia (Gelasio)',
+  fontGaramond: 'EB Garamond',
+  fontPalatino: 'Palatino (Crimson)',
+  fontTrebuchet: 'Trebuchet (PT Sans)',
+  fontVerdana: 'Verdana (Noto Sans)',
+  fontTahoma: 'Tahoma (Ubuntu)',
+  fontRoboto: 'Roboto',
+  fontOpenSans: 'Open Sans',
+  fontLato: 'Lato',
+  fontMontserrat: 'Montserrat',
+  fontMerriweather: 'Merriweather',
+  fontPoppins: 'Poppins',
+  fontPlusJakarta: 'Plus Jakarta Sans',
+  fontNotoSerif: 'Noto Serif',
+  fontArabic: 'Noto Sans Arabic (کوردی)',
+  fontAmiri: 'Amiri Serif (کوردی)',
   pdfFontsGroupLabel: 'Fonts Detected in PDF',
   textColor: 'Color',
   backgroundFill: 'Box Fill',
@@ -582,6 +637,7 @@ const en: TranslationStrings = {
   toolDoubleArrow: 'Double Arrow',
   toolCheckmark: 'Check',
   toolStamp: 'Stamp',
+  toolInsertImage: 'Insert Image',
   toolWhiteout: 'Eraser',
   toolNote: 'Note',
   dashedStrokeLabel: 'Dashed',
@@ -618,7 +674,7 @@ const en: TranslationStrings = {
 
 const ku: TranslationStrings = {
   appName: 'RPDF-Editor',
-  versionLabel: 'وەشانی 0.2.0',
+  versionLabel: 'وەشانی 0.2.5',
   createdByText: 'Created by Rega Jabbar',
   aboutSection: 'دەربارە',
   navPdfFiles: 'فایلەکانی PDF',
@@ -679,6 +735,7 @@ const ku: TranslationStrings = {
   interleavePages: 'تێکەڵکردنی لاپەڕەکان بە یەکدوای یەک',
   sortQueueAz: 'ڕیزکردن A–Z',
   clearQueue: 'پاککردنەوەی لیست',
+  reverseQueueBtn: 'پێچەوانە',
 
   settingsTitle: 'ڕێکخستنەکان',
   appearanceSection: 'ڕووکار',
@@ -711,37 +768,52 @@ const ku: TranslationStrings = {
   themeAmber: 'زەردی گەرم',
   themePlum: 'مۆر',
 
-  scanTitle: 'سکانەری بەڵگەنامە',
-  cameraUnavailableTitle: 'کامێرا بەردەست نییە',
+  scanTitle: 'سکانەری 4K A4',
+  cameraUnavailableTitle: 'کامێرای ڕاستەوخۆ بەردەست نییە',
   cameraUnavailableDesc:
-    'ڕێگە بە کامێرا بدە یان وێنەی بەڵگەنامە لە ئامێرەکەتەوە بهێنە بۆ گۆڕینی بۆ PDF.',
-  capturePage: 'وێنەگرتنی لاپەڕە',
-  switchCamera: 'گۆڕینی کامێرا',
+    'کامێرای مۆبایل 4K بەکاربهێنە یان وێنە لە ئامێرەکەتەوە بهێنە بۆ دروستکردنی PDFی A4 بە کوالیتی 4K.',
+  capturePage: 'وێنەگرتن 4K',
+  nativeCameraBtn: 'کامێرای مۆبایل',
+  switchCamera: 'گۆڕین',
   importPhoto: 'هێنانی وێنە',
   useSampleScan: 'نموونەی سکان',
   scannedPagesCount: 'لاپەڕە سکانکراوەکان',
-  filterOriginal: 'ڕەسەن',
+  filterOriginal: 'ڕەسەن 4K',
   filterDocumentBw: 'ڕەش و سپی ڕوون',
-  filterMagicColor: 'باشترکراو',
+  filterMagicColor: 'ڕەنگی جادوویی',
+  filterWhiteboard: 'تەختەی سپی',
   filterGrayscale: 'خۆڵەمێشی',
   brightnessLabel: 'ڕووناکی',
   contrastLabel: 'کۆنتراست',
+  sharpnessLabel: 'تیژی',
   trimEdgesLabel: 'بڕینی قەراغەکان',
   paperSizeLabel: 'قەبارەی کاغەز',
   paperAuto: 'خۆکار',
   paperA4: 'A4',
   paperLetter: 'Letter',
-  scanQualityLabel: 'کوالیتی',
-  scanQualityHd: 'HD 300 DPI',
+  paperLegal: 'Legal',
+  scanQualityLabel: 'وردبینی',
+  scanQuality4k: '4K Ultra HD',
+  scanQualityHd: 'HD 2480px',
   scanQualityStandard: 'ئاسایی',
   flashToggle: 'فلاش',
+  gridGuideBtn: 'تۆڕی A4',
+  steadyTimerBtn: '٢ چرکە',
+  cameraZoomLabel: 'زوم',
+  autoCropToggle: 'پشکنینی گۆشە',
   tapToFocusHint: 'پەنجە بنێ بۆ فۆکەس',
+  cropCornersBtn: 'بڕینی گۆشەکان',
+  cropModalTitle: 'دەستکاریکردنی گۆشەکان (A4 4K)',
+  autoDetectBtn: 'دۆزینەوەی خۆکار',
+  fullFrameBtn: 'هەموو وێنەکە',
+  applyCropBtn: 'جێبەجێکردن 4K A4',
+  compareOriginalBtn: 'بینینی ڕەسەن',
   moveLeft: 'بۆ پێشەوە',
   moveRight: 'بۆ دواوە',
   rotatePage: 'سوڕاندن',
   removePage: 'لابردن',
-  saveAsPdf: 'پاشەکەوتکردن وەک PDF',
-  scanDocumentName: 'بەڵگەنامەی_سکانکراو',
+  saveAsPdf: 'پاشەکەوتکردنی A4 PDF',
+  scanDocumentName: 'بەڵگەنامەی_A4_4K',
   clearAllScans: 'سڕینەوەی هەمووی',
 
   back: 'گەڕانەوە',
@@ -822,17 +894,27 @@ const ku: TranslationStrings = {
   fontSize: 'قەبارە',
   fontFamily: 'جۆری فۆنت',
   fontOriginal: 'فۆنتی ڕەسەنی PDF',
-  fontSans: 'ئاسایی (Helvetica)',
-  fontSerif: 'سێریف (Times)',
-  fontMono: 'مۆنۆ (Courier)',
-  fontCalibri: 'Calibri',
-  fontGeorgia: 'Georgia',
-  fontGaramond: 'Garamond',
-  fontPalatino: 'Palatino',
-  fontTrebuchet: 'Trebuchet MS',
-  fontVerdana: 'Verdana',
-  fontTahoma: 'Tahoma',
-  fontArabic: 'عەرەبی / کوردی',
+  fontSans: 'Arial / Helvetica',
+  fontSerif: 'Times New Roman',
+  fontMono: 'Courier New',
+  fontCalibri: 'Calibri (Carlito)',
+  fontCambria: 'Cambria (Caladea)',
+  fontGeorgia: 'Georgia (Gelasio)',
+  fontGaramond: 'EB Garamond',
+  fontPalatino: 'Palatino (Crimson)',
+  fontTrebuchet: 'Trebuchet (PT Sans)',
+  fontVerdana: 'Verdana (Noto Sans)',
+  fontTahoma: 'Tahoma (Ubuntu)',
+  fontRoboto: 'Roboto',
+  fontOpenSans: 'Open Sans',
+  fontLato: 'Lato',
+  fontMontserrat: 'Montserrat',
+  fontMerriweather: 'Merriweather',
+  fontPoppins: 'Poppins',
+  fontPlusJakarta: 'Plus Jakarta Sans',
+  fontNotoSerif: 'Noto Serif',
+  fontArabic: 'Noto Sans Arabic (کوردی)',
+  fontAmiri: 'Amiri Serif (کوردی)',
   pdfFontsGroupLabel: 'فۆنتەکانی ناو PDF',
   textColor: 'ڕەنگ',
   backgroundFill: 'پاشبنەما',
@@ -888,6 +970,7 @@ const ku: TranslationStrings = {
   toolDoubleArrow: 'دوو تیر',
   toolCheckmark: 'نیشانەی ڕاست',
   toolStamp: 'مۆر',
+  toolInsertImage: 'دانانی وێنە',
   toolWhiteout: 'سڕینەوە',
   toolNote: 'تێبینی',
   dashedStrokeLabel: 'هێڵی پچڕپچڕ',

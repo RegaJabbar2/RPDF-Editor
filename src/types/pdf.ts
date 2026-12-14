@@ -46,6 +46,7 @@ export interface ExtractedTextItem {
   isItalic: boolean;
   fontFamily?: TextFontFamily;
   fontName?: string;
+  loadedFontId?: string;
   textColor?: string;
 }
 
@@ -55,13 +56,23 @@ export type TextFontFamily =
   | 'serif'
   | 'mono'
   | 'calibri'
+  | 'cambria'
   | 'georgia'
   | 'garamond'
   | 'palatino'
   | 'trebuchet'
   | 'verdana'
   | 'tahoma'
-  | 'arabic';
+  | 'roboto'
+  | 'opensans'
+  | 'lato'
+  | 'montserrat'
+  | 'merriweather'
+  | 'poppins'
+  | 'plusjakarta'
+  | 'notoserif'
+  | 'arabic'
+  | 'amiri';
 
 export type TextAlign = 'left' | 'center' | 'right';
 
@@ -85,6 +96,7 @@ export interface TextEditOverlay {
   fallbackFontFamily?: TextFontFamily;
   sourceFontName?: string;
   customFontName?: string;
+  loadedFontId?: string;
   align?: TextAlign;
   color: string;
   backgroundColor?: string;
@@ -106,6 +118,7 @@ export type AnnotationTool =
   | 'doubleArrow'
   | 'checkmark'
   | 'stamp'
+  | 'image'
   | 'whiteout'
   | 'note';
 
@@ -124,6 +137,7 @@ export interface PdfAnnotation {
   points?: Array<{x: number; y: number}>;
   noteText?: string;
   stampText?: string;
+  imageDataUrl?: string;
 }
 
 export interface PlacedSignature {
@@ -177,9 +191,27 @@ export type EditorMode = 'read' | 'editText' | 'draw' | 'sign' | 'annotate' | 'p
 export type PaperTheme = 'default' | 'sepia' | 'night';
 export type ViewLayoutMode = 'scroll' | 'single';
 
-export type ScanFilter = 'original' | 'document_bw' | 'magic_color' | 'grayscale';
-export type ScanPaperSize = 'auto' | 'a4' | 'letter';
-export type ScanQuality = 'hd' | 'standard';
+export type ScanFilter =
+  | 'document_bw'
+  | 'magic_color'
+  | 'whiteboard'
+  | 'grayscale'
+  | 'original';
+export type ScanPaperSize = 'a4' | 'auto' | 'letter' | 'legal';
+export type ScanQuality = '4k' | 'hd' | 'standard';
+
+export interface ScanCornerPoint {
+  x: number; // normalized 0..1 relative to rotated source frame
+  y: number; // normalized 0..1 relative to rotated source frame
+}
+
+// Ordered Top-Left, Top-Right, Bottom-Right, Bottom-Left
+export type ScanQuad = [
+  ScanCornerPoint,
+  ScanCornerPoint,
+  ScanCornerPoint,
+  ScanCornerPoint,
+];
 
 export interface ScannedPage {
   id: string;
@@ -189,6 +221,14 @@ export interface ScannedPage {
   rotation: number;
   brightness?: number;
   contrast?: number;
+  sharpen?: number;
   trimPercent?: number;
   quality?: ScanQuality;
+  paperSize?: ScanPaperSize;
+  corners?: ScanQuad;
+  autoDetected?: boolean;
+  sourceWidth?: number;
+  sourceHeight?: number;
+  outputWidth?: number;
+  outputHeight?: number;
 }

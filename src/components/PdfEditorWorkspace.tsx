@@ -25,6 +25,7 @@ import {
   FileText,
   Grid,
   Highlighter,
+  ImagePlus,
   Info,
   Italic,
   Layers,
@@ -131,6 +132,7 @@ export const PdfEditorWorkspace: React.FC<PdfEditorWorkspaceProps> = ({
 }) => {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const pagePosRefs = useRef<Record<number, HTMLDivElement | null>>({});
+  const insertImageInputRef = useRef<HTMLInputElement>(null);
 
   const [parsed, setParsed] = useState<ParsedPdfResult | null>(null);
   const [workingBytes, setWorkingBytes] = useState<ArrayBuffer>(file.data);
@@ -200,6 +202,10 @@ export const PdfEditorWorkspace: React.FC<PdfEditorWorkspaceProps> = ({
     yRatio: number;
   } | null>(null);
   const [noteDraft, setNoteDraft] = useState('');
+  const [pendingInsertImage, setPendingInsertImage] = useState<{
+    dataUrl: string;
+    aspect: number;
+  } | null>(null);
 
   const [wmDraft, setWmDraft] = useState<WatermarkConfig>({
     text: 'CONFIDENTIAL',
@@ -403,7 +409,7 @@ export const PdfEditorWorkspace: React.FC<PdfEditorWorkspaceProps> = ({
       if (activeEl && typeof activeEl.blur === 'function') {
         activeEl.blur();
       }
-      await new Promise<void>((resolve) => window.setTimeout(resolve, 30));
+      await new Promise<void>((resolve) => window.setTimeout(resolve, 60));
     }
   };
 
@@ -445,6 +451,8 @@ export const PdfEditorWorkspace: React.FC<PdfEditorWorkspaceProps> = ({
       setCurrentSha256(sha256);
       setIsSignedDoc(nextSigned);
       setMetadataDirty(false);
+      setSelectedTextId(null);
+      setInlineEditingTextId(null);
       setHistory([
         {
           textEdits: [],
@@ -928,6 +936,144 @@ export const PdfEditorWorkspace: React.FC<PdfEditorWorkspaceProps> = ({
     showToast(t.signatureAppliedNotice);
   };
 
+  const handleInsertImageFileSelected = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const chosen = e.target.files?.[0];
+    e.target.value = '';
+    if (!chosen) return;
+    try {
+      const rawUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () =>
+          typeof reader.result === 'string'
+            ? resolve(reader.result)
+            : reject(new Error('Invalid image'));
+        reader.onerror = () => reject(reader.error ?? new Error('Read failed'));
+        reader.readAsDataURL(chosen);
+      });
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error('Image load failed'));
+        el.src = rawUrl;
+      });
+      const maxDim = 2200;
+      let outUrl = rawUrl;
+      const w = img.naturalWidth || img.width || 400;
+      const h = img.naturalHeight || img.height || 300;
+      if (w > maxDim || h > maxDim) {
+        const scale = maxDim / Math.max(w, h);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(16, Math.round(w * scale));
+        canvas.height = Math.max(16, Math.round(h * scale));
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          outUrl =
+            chosen.type === 'image/png'
+              ? canvas.toDataURL('image/png')
+              : canvas.toDataURL('image/jpeg', 0.92);
+        }
+        canvas.width = 0;
+        canvas.height = 0;
+      }
+      setPendingInsertImage({
+        dataUrl: outUrl,
+        aspect: Math.max(0.15, Math.min(6, w / Math.max(1, h))),
+      });
+      setMode('annotate');
+      setActiveAnnotationTool('image');
+      showToast(t.tapToStampHint);
+    } catch {
+      showToast(t.saveFailedNotice);
+    }
+  };
+
+  const handlePlaceInsertImageAt = (
+    pageIndex: number,
+    xRatio: number,
+    yRatio: number,
+  ) => {
+    if (!pendingInsertImage) return;
+    const pageMeta = parsed?.pages[pageIndex];
+    const pageW = pageMeta?.widthPt ?? 595.28;
+    const pageH = pageMeta?.heightPt ?? 841.89;
+    const pageAspect = pageW / Math.max(1, pageH);
+    const widthRatio = 0.28;
+    const heightRatio = Math.min(
+      0.55,
+      Math.max(0.05, Number(((widthRatio * pageAspect) / pendingInsertImage.aspect).toFixed(4))),
+    );
+    const clampedX = Math.max(0.02, Math.min(1 - widthRatio - 0.02, xRatio - widthRatio / 2));
+    const clampedY = Math.max(0.02, Math.min(1 - heightRatio - 0.02, yRatio - heightRatio / 2));
+
+    commitSnapshot((prev) => ({
+      ...prev,
+      annotations: [
+        ...prev.annotations,
+        {
+          id: `img-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          pageIndex,
+          type: 'image',
+          color: '#111827',
+          strokeWidth: 1,
+          opacity: annotationOpacity,
+          xRatio: clampedX,
+          yRatio: clampedY,
+          widthRatio,
+          heightRatio,
+          imageDataUrl: pendingInsertImage.dataUrl,
+        },
+      ],
+    }));
+    setPendingInsertImage(null);
+  };
+
+  const saveActionRef = useRef<() => Promise<void>>(async () => {});
+  saveActionRef.current = handleSaveToLibrary;
+
+  useEffect(() => {
+    const onGlobalShortcut = (e: KeyboardEvent) => {
+      const mod = e.ctrlKey || e.metaKey;
+      const targetTag = (e.target as HTMLElement | null)?.tagName;
+      const inField =
+        targetTag === 'INPUT' || targetTag === 'TEXTAREA' || targetTag === 'SELECT';
+
+      if (mod && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        void saveActionRef.current();
+        return;
+      }
+      if (mod && e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        setShowSearch(true);
+        return;
+      }
+      if (!inField && mod && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        setHistoryIndex((i) => Math.max(0, i - 1));
+        return;
+      }
+      if (
+        !inField &&
+        mod &&
+        (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))
+      ) {
+        e.preventDefault();
+        setHistoryIndex((i) => Math.min(history.length - 1, i + 1));
+        return;
+      }
+      if (e.key === 'Escape') {
+        setPendingInsertImage(null);
+        setPendingSignature(null);
+        setIsPlacingText(false);
+      }
+    };
+    window.addEventListener('keydown', onGlobalShortcut);
+    return () => window.removeEventListener('keydown', onGlobalShortcut);
+  }, [history.length]);
+
   const handleMergePdfFile = async (extraFile: File) => {
     const extraBuf = await extraFile.arrayBuffer();
     const {bytes, pageCount, sha256} = await mergeAnotherPdf(workingBytes, extraBuf);
@@ -999,6 +1145,7 @@ export const PdfEditorWorkspace: React.FC<PdfEditorWorkspaceProps> = ({
     {id: 'note', label: t.toolNote, icon: <MessageSquare className="h-4 w-4" />},
     {id: 'checkmark', label: t.toolCheckmark, icon: <CheckSquare className="h-4 w-4" />},
     {id: 'stamp', label: t.toolStamp, icon: <Stamp className="h-4 w-4" />},
+    {id: 'image', label: t.toolInsertImage, icon: <ImagePlus className="h-4 w-4" />},
     {id: 'arrow', label: t.toolArrow, icon: <ArrowUpRight className="h-4 w-4" />},
     {id: 'rect', label: t.toolRect, icon: <Square className="h-4 w-4" />},
     {id: 'whiteout', label: t.toolWhiteout, icon: <Eraser className="h-4 w-4" />},
@@ -1027,6 +1174,15 @@ export const PdfEditorWorkspace: React.FC<PdfEditorWorkspaceProps> = ({
 
   return (
     <div className="flex h-dvh flex-col bg-slate-100 dark:bg-slate-950">
+      <input
+        ref={insertImageInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp"
+        onChange={(e) => void handleInsertImageFileSelected(e)}
+        tabIndex={-1}
+        aria-hidden="true"
+        className="sr-only"
+      />
       {/* Top Contextual Toolbar */}
       <header className="shrink-0 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 pt-safe">
         <div className="flex h-14 items-center justify-between gap-2">
@@ -1369,13 +1525,23 @@ export const PdfEditorWorkspace: React.FC<PdfEditorWorkspaceProps> = ({
                     <option value="serif">{t.fontSerif}</option>
                     <option value="mono">{t.fontMono}</option>
                     <option value="calibri">{t.fontCalibri}</option>
+                    <option value="cambria">{t.fontCambria}</option>
                     <option value="georgia">{t.fontGeorgia}</option>
                     <option value="garamond">{t.fontGaramond}</option>
                     <option value="palatino">{t.fontPalatino}</option>
                     <option value="trebuchet">{t.fontTrebuchet}</option>
                     <option value="verdana">{t.fontVerdana}</option>
                     <option value="tahoma">{t.fontTahoma}</option>
+                    <option value="roboto">{t.fontRoboto}</option>
+                    <option value="opensans">{t.fontOpenSans}</option>
+                    <option value="lato">{t.fontLato}</option>
+                    <option value="montserrat">{t.fontMontserrat}</option>
+                    <option value="merriweather">{t.fontMerriweather}</option>
+                    <option value="poppins">{t.fontPoppins}</option>
+                    <option value="plusjakarta">{t.fontPlusJakarta}</option>
+                    <option value="notoserif">{t.fontNotoSerif}</option>
                     <option value="arabic">{t.fontArabic}</option>
+                    <option value="amiri">{t.fontAmiri}</option>
                     {detectedPdfFonts.length > 0 && (
                       <optgroup label={t.pdfFontsGroupLabel}>
                         {detectedPdfFonts.map((fn) => (
@@ -1807,6 +1973,10 @@ export const PdfEditorWorkspace: React.FC<PdfEditorWorkspaceProps> = ({
                   type="button"
                   onClick={() => {
                     setActiveAnnotationTool(tool.id);
+                    if (tool.id === 'image') {
+                      insertImageInputRef.current?.click();
+                      return;
+                    }
                     if (tool.id === 'highlight') setAnnotationColor('#facc15');
                     else if (tool.id === 'rect' || tool.id === 'stamp') setAnnotationColor('#dc2626');
                     else if (tool.id === 'checkmark') setAnnotationColor('#059669');
@@ -1877,6 +2047,33 @@ export const PdfEditorWorkspace: React.FC<PdfEditorWorkspaceProps> = ({
               </span>
             </div>
           )}
+
+          {activeAnnotationTool === 'image' && (
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+              <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                {pendingInsertImage ? t.tapToStampHint : t.toolInsertImage}
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => insertImageInputRef.current?.click()}
+                  className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg accent-bg px-3 text-xs font-semibold text-white whitespace-nowrap"
+                >
+                  <ImagePlus className="h-3.5 w-3.5" />
+                  <span>{t.toolInsertImage}</span>
+                </button>
+                {pendingInsertImage && (
+                  <button
+                    type="button"
+                    onClick={() => setPendingInsertImage(null)}
+                    className="inline-flex min-h-[32px] items-center rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 text-xs font-medium text-slate-600 dark:text-slate-300"
+                  >
+                    {t.close}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -1924,6 +2121,7 @@ export const PdfEditorWorkspace: React.FC<PdfEditorWorkspaceProps> = ({
                     annotations={currentSnapshot.annotations}
                     signatures={currentSnapshot.signatures}
                     hasPendingSignature={Boolean(pendingSignature)}
+                    pendingInsertImage={pendingInsertImage}
                     highlightedItemIds={highlightedItemIds}
                     deletePageLabel={t.deletePageShort}
                     selectedTextId={selectedTextId}
@@ -1976,6 +2174,7 @@ export const PdfEditorWorkspace: React.FC<PdfEditorWorkspaceProps> = ({
                         annotations: prev.annotations.filter((a) => a.id !== id),
                       }));
                     }}
+                    onPlaceInsertImageAt={handlePlaceInsertImageAt}
                     onPlaceSignatureAt={handlePlaceSignatureAt}
                     onMoveSignature={(id, xRatio, yRatio) => {
                       commitSnapshot((prev) => ({
